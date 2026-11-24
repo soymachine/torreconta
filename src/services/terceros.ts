@@ -63,6 +63,7 @@ export async function crearTercero(
   codigoElegido?: string,
 ): Promise<Tercero> {
   const codigo = codigoElegido || siguienteSubcuenta(datos.tipo, cuentas)
+  if (!codigo) throw new Error('No quedan subcuentas libres: indica un código.')
   const error = validarCodigoTercero(datos.tipo, codigo, cuentas)
   if (error) throw new Error(error)
   const estado = await comprobarSubcuentaLibre(eid, codigo, datos.tipo)
@@ -115,6 +116,7 @@ export async function cambiarTipoTercero(
   if (uso.facturas || uso.asientos)
     throw new Error('Este tercero ya tiene facturas o asientos: no se puede cambiar su tipo. Crea uno nuevo del tipo correcto.')
   const codigo = codigoElegido || siguienteSubcuenta(nuevoTipo, cuentas)
+  if (!codigo) throw new Error('No quedan subcuentas libres: indica un código.')
   const errorCodigo = validarCodigoTercero(nuevoTipo, codigo, cuentas)
   if (errorCodigo) throw new Error(errorCodigo)
   const estado = await comprobarSubcuentaLibre(eid, codigo, nuevoTipo, tercero.id)

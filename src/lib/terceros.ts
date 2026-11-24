@@ -8,14 +8,17 @@ export const CUENTA_TIPO: Record<TipoTercero, { prefijo: string; naturaleza: Nat
   acreedor: { prefijo: '410', naturaleza: 'pasivo' },
 }
 
-/** Siguiente subcuenta libre de 7 dígitos: 4300001, 4300002… */
-export function siguienteSubcuenta(tipo: TipoTercero, cuentas: readonly Pick<Cuenta, 'codigo'>[]): string {
+/**
+ * Primera subcuenta libre de 7 dígitos (4300001, 4300002…). Los códigos
+ * especiales altos (p. ej. 4009999 «Proveedores varios») no desplazan la
+ * numeración. Devuelve null si no queda ninguna libre.
+ */
+export function siguienteSubcuenta(tipo: TipoTercero, cuentas: readonly Pick<Cuenta, 'codigo'>[]): string | null {
   const { prefijo } = CUENTA_TIPO[tipo]
-  let max = 0
-  for (const c of cuentas)
-    if (c.codigo.length === 7 && c.codigo.startsWith(prefijo)) max = Math.max(max, Number(c.codigo.slice(3)))
-  if (max >= 9999) throw new Error('No quedan subcuentas libres.')
-  return prefijo + String(max + 1).padStart(4, '0')
+  const usados = new Set<number>()
+  for (const c of cuentas) if (c.codigo.length === 7 && c.codigo.startsWith(prefijo)) usados.add(Number(c.codigo.slice(3)))
+  for (let n = 1; n <= 9999; n++) if (!usados.has(n)) return prefijo + String(n).padStart(4, '0')
+  return null
 }
 
 /** La subcuenta de un tercero debe colgar de la cuenta de su tipo. */

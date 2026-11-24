@@ -4,7 +4,7 @@ import { errorMsg } from '../../components/shared'
 import { Alert, Button, Field, Input, Select } from '../../components/base'
 import { isValidNif, normalizeNif } from '../../lib/nif'
 import type { Tercero, TipoTercero } from '../../lib/tipos'
-import { esSubcuentaReutilizable, siguienteSubcuenta, validarCodigoTercero } from '../../lib/terceros'
+import { CUENTA_TIPO, esSubcuentaReutilizable, siguienteSubcuenta, validarCodigoTercero } from '../../lib/terceros'
 import { cuentasDeGasto } from '../../lib/cuentas'
 import { useConfirmar } from '../../components/Confirmar'
 import { SubcuentaGastoSelect } from '../facturas/SubcuentaGastoSelect'
@@ -61,11 +61,11 @@ export function TerceroForm({
   const conMovimientos = uso !== null && uso !== 'comprobando' && (uso.facturas || uso.asientos)
   const tipoBloqueado = !!tercero && (uso === 'comprobando' || conMovimientos)
   const cambiaTipo = !!tercero && tipo !== tercero.tipo
-  const sugerida = tercero && !cambiaTipo ? tercero.cuenta : siguienteSubcuenta(tipo, cuentas)
+  const sugerida = tercero && !cambiaTipo ? tercero.cuenta : siguienteSubcuenta(tipo, cuentas) ?? ''
   const codigoFinal = codigoEditado || sugerida
   const errorCodigo = codigoEditado
     ? validarCodigoTercero(tipo, codigoFinal, cuentas, tercero && !cambiaTipo ? tercero.cuenta : undefined, terceros)
-    : null
+    : sugerida ? null : 'No quedan subcuentas libres: escribe un código.'
   // Subcuenta desactivada de un tercero eliminado: se reactiva al guardar.
   const reutiliza = !errorCodigo && codigoFinal !== tercero?.cuenta && esSubcuentaReutilizable(codigoFinal, cuentas, terceros)
   const nuevaCuenta = cambiaTipo ? codigoFinal : null
@@ -150,7 +150,7 @@ export function TerceroForm({
             ? `Se reutilizará la subcuenta ${codigoFinal}, que estaba desactivada`
             : tercero && !cambiaTipo
             ? `Puedes cambiarla (p. ej. ${tercero.cuenta.slice(0, 3)}0999 para que salga al final)${conMovimientos ? '; sus movimientos se trasladarán' : ''}`
-            : `Vacía = la siguiente libre (${sugerida}). Puedes elegir otra, p. ej. ${sugerida.slice(0, 3)}0999`
+            : `Vacía = la siguiente libre (${sugerida}). Puedes elegir otra, p. ej. ${CUENTA_TIPO[tipo].prefijo}0999`
         }
       >
         <Input

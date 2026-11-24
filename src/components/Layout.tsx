@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { ErrorBoundary } from './ErrorBoundary'
 import { cerrarSesion, useAuth } from '../auth/AuthProvider'
 import { useEmpresa } from '../features/empresa/EmpresaProvider'
 import { useLibros } from '../features/libros/LibrosProvider'
@@ -44,6 +45,7 @@ export function Layout() {
   const empresa = useEmpresa()
   const { ejercicio } = useLibros()
   const logo = useLogo()
+  const { pathname } = useLocation()
   useInactividad()
   const auth = useAuth()
   const email = auth.status === 'autorizado' ? auth.user.email : null
@@ -99,7 +101,9 @@ export function Layout() {
         </div>
       </aside>
       <main className="min-w-0 flex-1 p-4 md:p-8 print:p-0">
-        <Outlet />
+        <ErrorBoundary resetKey={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
     </div>
   )

@@ -4,9 +4,17 @@ import { cuentaCoherente, siguienteSubcuenta } from './terceros'
 describe('subcuentas de terceros', () => {
   it('siguiente subcuenta libre por tipo', () => {
     const cuentas = [{ codigo: '430' }, { codigo: '4300001' }, { codigo: '4300007' }, { codigo: '4000001' }]
-    expect(siguienteSubcuenta('cliente', cuentas)).toBe('4300008')
+    expect(siguienteSubcuenta('cliente', cuentas)).toBe('4300002')
     expect(siguienteSubcuenta('proveedor', cuentas)).toBe('4000002')
     expect(siguienteSubcuenta('acreedor', cuentas)).toBe('4100001')
+  })
+  it('los códigos especiales altos no bloquean ni desplazan la numeración', () => {
+    const cuentas = ['4000001', '4000002', '4000003', '4000004', '4000005', '4009999', '4000999'].map((codigo) => ({ codigo }))
+    expect(siguienteSubcuenta('proveedor', cuentas)).toBe('4000006')
+  })
+  it('sin ninguna libre devuelve null', () => {
+    const todas = Array.from({ length: 9999 }, (_, i) => ({ codigo: '410' + String(i + 1).padStart(4, '0') }))
+    expect(siguienteSubcuenta('acreedor', todas)).toBeNull()
   })
   it('coherencia entre tipo y cuenta', () => {
     expect(cuentaCoherente('cliente', '4300002')).toBe(true)
