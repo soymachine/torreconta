@@ -1,4 +1,6 @@
-import { useMemo } from 'react'
+import { FileDown } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { toast } from 'sonner'
 import { Link, useSearchParams } from 'react-router-dom'
 import { CuentaInput, Euros, formatFecha, PageHeader, TableWrap, td, tdNum, th, thNum } from '../../components/shared'
 import { Button, Field } from '../../components/base'
@@ -6,9 +8,13 @@ import { centsCsv, descargarCsv, toCsv } from '../../lib/csv'
 import { mayor } from '../../lib/saldos'
 import { enlaceOrigen } from '../diario/DiarioPage'
 import { useLibros } from '../libros/LibrosProvider'
+import { useLogo } from '../empresa/useLogo'
+import { exportarMayorPdf } from './exportarMayorPdf'
 
 export function MayorPage() {
-  const { anio, asientos, cuentas } = useLibros()
+  const { anio, asientos, cuentas, empresa } = useLibros()
+  const logo = useLogo()
+  const [exportando, setExportando] = useState(false)
   const [params, setParams] = useSearchParams()
   const cuenta = params.get('cuenta') ?? ''
   const info = cuentas.find((c) => c.codigo === cuenta)
@@ -25,12 +31,30 @@ export function MayorPage() {
       ),
     )
 
+  const exportarPdf = async () => {
+    setExportando(true)
+    try {
+      await exportarMayorPdf({ empresa, anio, cuenta, nombreCuenta: info?.nombre, movs, logo })
+    } catch {
+      toast.error('No se ha podido generar el PDF.')
+    } finally {
+      setExportando(false)
+    }
+  }
+
   return (
     <div>
       <PageHeader
         title="Libro mayor"
         subtitle={info ? `${info.codigo} · ${info.nombre}` : 'Elige una cuenta (o un prefijo, p. ej. 43 para todos los clientes)'}
-        actions={<Button variant="secondary" onClick={exportar} disabled={!movs.length}>Exportar CSV</Button>}
+        actions={
+          <>
+            <Button variant="secondary" onClick={exportar} disabled={!movs.length}>Exportar CSV</Button>
+            <Button variant="secondary" onClick={exportarPdf} disabled={exportando || !movs.length}>
+              <FileDown /> {exportando ? 'Generando…' : 'Exportar PDF'}
+            </Button>
+          </>
+        }
       />
       <Field label="Cuenta" className="mb-4 max-w-xs">
         <CuentaInput
