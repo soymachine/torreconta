@@ -18,6 +18,7 @@ import { hoyIso, vencimientoDe } from '../../lib/vencimientos'
 import { raizDeSeleccion } from '../../lib/categoriasGasto'
 import { asegurarCategoria } from '../../services/categorias'
 import { TesoreriaForm } from './TesoreriaForm'
+import { ExportarFacturasPdf } from './ExportarFacturasPdf'
 
 type ModalState = { tipo: 'nueva' | 'reasignar' } | { tipo: 'editar' | 'pagar'; f: FacturaRecibida } | null
 
@@ -104,6 +105,7 @@ export function FacturasRecibidasPage() {
         actions={
           <>
             <Button variant="secondary" onClick={exportar} disabled={!visibles.length}>Exportar CSV</Button>
+            <ExportarFacturasPdf tipo="recibidas" facturas={recibidas} />
             <Button onClick={() => setModal({ tipo: 'nueva' })} disabled={!abierto || categorias.length === 0}>Nueva factura</Button>
           </>
         }
