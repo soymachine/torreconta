@@ -11,6 +11,7 @@ import { FacturaDetalle } from './FacturaDetalle'
 import { FacturaForm } from './FacturaForm'
 import { NumeracionForm } from './NumeracionForm'
 import { TesoreriaForm } from './TesoreriaForm'
+import { ExportarFacturasPdf } from './ExportarFacturasPdf'
 
 type ModalState = { tipo: 'nueva' } | { tipo: 'numeracion' } | { tipo: 'editar' | 'cobrar'; f: FacturaEmitida } | null
 
@@ -60,6 +61,7 @@ export function FacturasEmitidasPage() {
         actions={
           <>
             <Button variant="secondary" onClick={exportar} disabled={!visibles.length}>Exportar CSV</Button>
+            <ExportarFacturasPdf tipo="emitidas" facturas={emitidas} />
             <Button variant="secondary" onClick={() => setModal({ tipo: 'numeracion' })} disabled={!abierto}>Numeración</Button>
             <Button onClick={() => setModal({ tipo: 'nueva' })} disabled={!abierto}>Nueva factura</Button>
           </>
