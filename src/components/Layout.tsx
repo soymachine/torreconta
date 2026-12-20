@@ -5,6 +5,7 @@ import { useEmpresa } from '../features/empresa/EmpresaProvider'
 import { useLibros } from '../features/libros/LibrosProvider'
 import { useLogo } from '../features/empresa/useLogo'
 import { useInactividad } from '../hooks/useInactividad'
+import { VERSION } from '../version'
 
 const secciones: { titulo?: string; items: { to: string; label: string }[] }[] = [
   { items: [{ to: '/', label: 'Panel' }] },
@@ -98,6 +99,7 @@ export function Layout() {
           <button onClick={() => cerrarSesion()} className="mt-1 text-xs text-slate-700 hover:underline">
             Cerrar sesión
           </button>
+          <div className="mt-2 text-[11px] text-slate-400" data-testid="version">TorreConta v{VERSION}</div>
         </div>
       </aside>
       <main className="min-w-0 flex-1 p-4 md:p-8 print:p-0">

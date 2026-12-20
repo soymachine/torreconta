@@ -1,6 +1,7 @@
 /** Utilidades comunes para los PDF generados con jsPDF (solo navegador). */
 import type { jsPDF } from 'jspdf'
 import type { Logo } from './logo'
+import { VERSION } from '../version'
 
 // Las fuentes estándar del PDF no tienen el espacio fino que usa Intl en algunos formatos.
 export const textoPdf = (t: string) => t.replace(/[  ]/g, ' ')
@@ -38,7 +39,7 @@ export function piePaginas(doc: jsPDF, margen: number) {
     doc.setPage(i)
     doc.setFontSize(7.5).setTextColor(120)
     doc.text(`Página ${i} de ${paginas}`, ancho - margen, alto - 7, { align: 'right' })
-    doc.text('TorreConta', margen, alto - 7)
+    doc.text(`TorreConta ${VERSION}`, margen, alto - 7)
   }
   doc.setTextColor(0)
 }
