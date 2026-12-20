@@ -4,6 +4,7 @@
  * la contabilidad nunca quede a medias.
  */
 import { getDoc, getDocs, query, runTransaction, where, writeBatch, type DocumentReference, type Transaction } from 'firebase/firestore'
+import { sinPagoRegistrado } from '../lib/vencimientos'
 import { db } from '../firebase'
 import { aAsientoData, validarAsiento, type BorradorAsiento, type OrigenAsiento } from '../lib/asientos'
 import {
@@ -209,6 +210,8 @@ export interface EntradaFacturaRecibida {
   cuentaGasto?: string
   /** Fecha de vencimiento del pago (por defecto, la de la factura). */
   vencimiento?: string
+  /** Ya pagada antes de registrarla: queda pagada sin generar asiento de pago. */
+  pagoPrevio?: boolean
 }
 
 function borradorRecibida(
@@ -226,11 +229,11 @@ export async function guardarFacturaRecibida(
 ): Promise<string> {
   if (e.lineas.length === 0) throw new Error('La factura no tiene líneas.')
   if (!e.numero.trim()) throw new Error('Indica el número de la factura del proveedor.')
-  if (e.vencimiento && (!/^\d{4}-\d{2}-\d{2}$/.test(e.vencimiento) || e.vencimiento < e.fecha))
+  if (!e.pagoPrevio && e.vencimiento && (!/^\d{4}-\d{2}-\d{2}$/.test(e.vencimiento) || e.vencimiento < e.fecha))
     throw new Error('El vencimiento no puede ser anterior a la fecha de la factura.')
   const anio = existente?.ejercicio ?? ctx.anio
   if (anioDe(e.fecha) !== anio) throw new Error(`La fecha debe pertenecer al ejercicio ${anio}.`)
-  if (existente && existente.estado !== 'pendiente') throw new Error('Deshaz el pago antes de modificar la factura.')
+  if (existente && !sinPagoRegistrado(existente)) throw new Error('Deshaz el pago antes de modificar la factura.')
   const calculo = calcularFactura(e.lineas, e.irpfPct)
   // Si la cuenta de la categoría tiene subcuentas, se contabiliza siempre en una de ellas.
   const cuentaGasto = resolverCuentaGasto(e.categoria.cuentaGasto, ctx.cuentas, e.cuentaGasto)
@@ -267,11 +270,13 @@ export async function guardarFacturaRecibida(
       ...calculo,
       categoriaId: e.categoria.id,
       cuentaGasto,
-      vencimiento: e.vencimiento || e.fecha,
+      // Si ya estaba pagada, el vencimiento no aplica: se deja en la fecha de la factura.
+      vencimiento: (!e.pagoPrevio && e.vencimiento) || e.fecha,
       ivaDeducible: e.ivaDeducible,
       asientoId: asientoId!,
-      estado: 'pendiente',
+      estado: e.pagoPrevio ? 'pagada' : 'pendiente',
       pago: null,
+      pagoPrevio: e.pagoPrevio === true,
     }
     tx.set(facturaRef, factura)
     return facturaRef.id
@@ -279,7 +284,7 @@ export async function guardarFacturaRecibida(
 }
 
 export async function borrarFacturaRecibida(eid: string, f: FacturaRecibida) {
-  if (f.estado !== 'pendiente') throw new Error('Deshaz el pago antes de borrar la factura.')
+  if (!sinPagoRegistrado(f)) throw new Error('Deshaz el pago antes de borrar la factura.')
   await runTransaction(db, async (tx) => {
     await leerEjercicioAbierto(tx, eid, f.ejercicio)
     tx.delete(asientoRef(eid, f.asientoId))

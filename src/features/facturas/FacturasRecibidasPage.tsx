@@ -14,7 +14,7 @@ import { FacturaDetalle } from './FacturaDetalle'
 import { FacturaForm } from './FacturaForm'
 import { faltaSubcuenta, SubcuentaGastoSelect } from './SubcuentaGastoSelect'
 import { CategoriaGastoSelect } from './CategoriaGastoSelect'
-import { hoyIso, vencimientoDe } from '../../lib/vencimientos'
+import { hoyIso, sinPagoRegistrado, vencimientoDe } from '../../lib/vencimientos'
 import { raizDeSeleccion } from '../../lib/categoriasGasto'
 import { asegurarCategoria } from '../../services/categorias'
 import { TesoreriaForm } from './TesoreriaForm'
@@ -161,6 +161,8 @@ export function FacturasRecibidasPage() {
                         {abierto && f.ejercicio === anio && <Button variant="ghost" className="px-2 py-1 text-sky-700 hover:bg-sky-50 hover:text-sky-800" onClick={() => setModal({ tipo: 'editar', f })}>Editar</Button>}
                         <Button variant="ghost" className="px-2 py-1" onClick={() => setModal({ tipo: 'pagar', f })}>Pagar</Button>
                       </>
+                    ) : f.pagoPrevio && !f.pago ? (
+                      abierto && f.ejercicio === anio && <Button variant="ghost" className="px-2 py-1 text-sky-700 hover:bg-sky-50 hover:text-sky-800" onClick={() => setModal({ tipo: 'editar', f })}>Editar</Button>
                     ) : (
                       <Button variant="ghost" className="px-2 py-1" onClick={async () => (await confirmar({ titulo: '¿Deshacer el pago?', descripcion: 'Se borrará el asiento del pago y la factura volverá a quedar pendiente.', accion: 'Deshacer pago', destructiva: true })) && accion(() => deshacerPago(eid, f))}>
                         Deshacer pago
@@ -172,7 +174,7 @@ export function FacturasRecibidasPage() {
                   </td>
                   <td className={`${td} font-mono`}><button className="hover:underline" onClick={() => setParams({ ver: f.id })}>{f.numero}</button></td>
                   <td className={`${td} whitespace-nowrap`}>
-                    {formatFecha(vencimientoDe(f))}{' '}
+                    {f.pagoPrevio ? '—' : formatFecha(vencimientoDe(f))}{' '}
                     {f.estado === 'pendiente' && vencimientoDe(f) < hoy && <Badge tone="amber">Vencida</Badge>}
                   </td>
                   <td className={td}>{f.terceroNombre}</td>
@@ -184,9 +186,9 @@ export function FacturasRecibidasPage() {
                   <td className={tdNum}><Euros cents={f.baseCent} /></td>
                   <td className={tdNum}><Euros cents={f.cuotaIvaCent} />{!f.ivaDeducible && <span className="ml-1 text-xs text-slate-400" title="IVA no deducible">ND</span>}</td>
                   <td className={`${tdNum} font-medium`}><Euros cents={f.totalCent} /></td>
-                  <td className={td}>{f.estado === 'pagada' ? <Badge tone="green">Pagada</Badge> : <Badge tone="amber">Pendiente</Badge>}</td>
+                  <td className={td}>{f.estado === 'pagada' ? <Badge tone="green">{f.pagoPrevio && !f.pago ? 'Ya pagada' : 'Pagada'}</Badge> : <Badge tone="amber">Pendiente</Badge>}</td>
                   <td className={`${td} w-10 px-1 text-right`}>
-                    {f.estado === 'pendiente' && abierto && f.ejercicio === anio && (
+                    {sinPagoRegistrado(f) && abierto && f.ejercicio === anio && (
                       <Button variant="ghost" className="size-8 px-0 text-red-700 hover:bg-red-50 hover:text-red-800" title="Borrar" aria-label="Borrar" onClick={async () => (await confirmar({ titulo: `¿Borrar la factura ${f.numero}?`, descripcion: 'Se borrará también su asiento.', accion: 'Borrar', destructiva: true })) && accion(() => borrarFacturaRecibida(eid, f))}>
                         <Trash2 />
                       </Button>

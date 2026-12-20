@@ -15,7 +15,7 @@ export function FacturaDetalle({ factura }: { factura: FacturaEmitida | FacturaR
     <div className="space-y-5 text-sm">
       <div className="grid gap-2 sm:grid-cols-2">
         <div><span className="text-slate-500">Fecha:</span> {formatFecha(factura.fecha)}</div>
-        {'vencimiento' in factura && factura.vencimiento && (
+        {'vencimiento' in factura && factura.vencimiento && !factura.pagoPrevio && (
           <div><span className="text-slate-500">Vencimiento:</span> {formatFecha(factura.vencimiento)}</div>
         )}
         <div><span className="text-slate-500">Tercero:</span> {factura.terceroNombre} {factura.terceroNif && `(${factura.terceroNif})`}</div>
@@ -28,7 +28,9 @@ export function FacturaDetalle({ factura }: { factura: FacturaEmitida | FacturaR
         )}
         <div>
           <span className="text-slate-500">Estado:</span>{' '}
-          {mov ? <Badge tone="green">{'cobro' in factura ? 'Cobrada' : 'Pagada'} el {formatFecha(mov.fecha)} ({mov.cuenta})</Badge> : <Badge tone="amber">Pendiente</Badge>}
+          {'pagoPrevio' in factura && factura.pagoPrevio && !mov ? (
+            <Badge tone="green">Ya pagada al registrarla (pago contabilizado aparte)</Badge>
+          ) : mov ? <Badge tone="green">{'cobro' in factura ? 'Cobrada' : 'Pagada'} el {formatFecha(mov.fecha)} ({mov.cuenta})</Badge> : <Badge tone="amber">Pendiente</Badge>}
         </div>
       </div>
       <table className="w-full">

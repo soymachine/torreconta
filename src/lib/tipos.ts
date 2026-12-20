@@ -61,6 +61,11 @@ export interface FacturaRecibida extends FacturaBase {
   ivaDeducible: boolean
   estado: 'pendiente' | 'pagada'
   pago: MovimientoTesoreria | null
+  /**
+   * Pagada antes de recibir la factura: el asiento del banco contra el
+   * proveedor ya se hizo a mano, así que no hay asiento de pago (`pago` es null).
+   */
+  pagoPrevio?: boolean
 }
 
 export interface Ejercicio {

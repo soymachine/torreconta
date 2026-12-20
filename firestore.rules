@@ -252,7 +252,10 @@ service cloud.firestore {
             && d.ivaDeducible is bool
             && (!('vencimiento' in d) || (d.vencimiento is string
                 && d.vencimiento.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && d.vencimiento >= d.fecha))
-            && d.estado in ['pendiente', 'pagada'];
+            && d.estado in ['pendiente', 'pagada']
+            // Pagada antes de registrarla: queda pagada y sin asiento de pago.
+            && (!('pagoPrevio' in d) || (d.pagoPrevio is bool
+                && (!d.pagoPrevio || (d.estado == 'pagada' && d.get('pago', null) == null))));
         }
         allow read: if autorizado(eid);
         allow create: if autorizado(eid) && recibidaValida() && ejercicioAbierto(request.resource.data.ejercicio);

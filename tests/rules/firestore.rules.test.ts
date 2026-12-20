@@ -225,6 +225,13 @@ describe('facturas', () => {
     await assertFails(setDoc(doc(ownerDb(), `empresas/${EMP}/facturasRecibidas/v2`), { ...recibida, vencimiento: '2026-01-01' }))
     await assertFails(setDoc(doc(ownerDb(), `empresas/${EMP}/facturasRecibidas/v3`), { ...recibida, vencimiento: 'mañana' }))
   })
+  it('una recibida ya pagada al registrarla queda pagada y sin asiento de pago', async () => {
+    await assertSucceeds(setDoc(doc(ownerDb(), `empresas/${EMP}/facturasRecibidas/p1`), { ...recibida, estado: 'pagada', pagoPrevio: true }))
+    await assertSucceeds(setDoc(doc(ownerDb(), `empresas/${EMP}/facturasRecibidas/p2`), { ...recibida, pagoPrevio: false }))
+    await assertFails(setDoc(doc(ownerDb(), `empresas/${EMP}/facturasRecibidas/p3`), { ...recibida, pagoPrevio: true }))
+    await assertFails(setDoc(doc(ownerDb(), `empresas/${EMP}/facturasRecibidas/p4`), { ...recibida, estado: 'pagada', pagoPrevio: true, pago: { fecha: '2026-03-01', cuenta: '572', asientoId: 'a9' } }))
+    await assertFails(setDoc(doc(ownerDb(), `empresas/${EMP}/facturasRecibidas/p5`), { ...recibida, pagoPrevio: 'sí' }))
+  })
   it('la cuenta de gasto de una recibida, si existe, es del grupo 6', async () => {
     await assertSucceeds(setDoc(doc(ownerDb(), `empresas/${EMP}/facturasRecibidas/r5`), { ...recibida, cuentaGasto: '6020002' }))
     await assertFails(setDoc(doc(ownerDb(), `empresas/${EMP}/facturasRecibidas/r6`), { ...recibida, cuentaGasto: '7050001' }))
