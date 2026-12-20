@@ -40,6 +40,8 @@ export function FacturaForm(props: Props) {
   const [fecha, setFecha] = useState(existente?.fecha ?? fechaInicial)
   // Vencimiento del pago (solo facturas recibidas); por defecto, al contado.
   const [vencimiento, setVencimiento] = useState(recibida ? recibida.vencimiento ?? recibida.fecha : existente?.fecha ?? fechaInicial)
+  // Ya pagada antes de recibir la factura: no tendrá vencimiento ni asiento de pago.
+  const [pagoPrevio, setPagoPrevio] = useState(recibida?.pagoPrevio === true)
   const plazoActual = /^\d{4}-\d{2}-\d{2}$/.test(fecha) && /^\d{4}-\d{2}-\d{2}$/.test(vencimiento) ? diasEntre(fecha, vencimiento) : null
   /** Al cambiar la fecha de la factura se mantiene el plazo elegido. */
   const cambiarFecha = (nueva: string) => {
@@ -127,7 +129,7 @@ export function FacturaForm(props: Props) {
       tipo,
       anio: existente?.ejercicio ?? anio,
       fecha,
-      vencimiento: tipo === 'recibida' ? vencimiento : undefined,
+      vencimiento: tipo === 'recibida' && !pagoPrevio ? vencimiento : undefined,
       numero,
       terceroId,
       categoriaId: seleccion,
@@ -164,7 +166,7 @@ export function FacturaForm(props: Props) {
         await guardarFacturaRecibida(
           eid,
           { anio, cuentas },
-          { fecha, numero, tercero, lineas: utiles, irpfPct, ivaDeducible, categoria, cuentaGasto: cuentaGastoFinal, vencimiento },
+          { fecha, numero, tercero, lineas: utiles, irpfPct, ivaDeducible, categoria, cuentaGasto: cuentaGastoFinal, vencimiento, pagoPrevio },
           recibida,
         )
         toast.success(recibida ? `Factura ${recibida.numero} actualizada` : 'Factura recibida registrada')
@@ -194,25 +196,40 @@ export function FacturaForm(props: Props) {
           </Campo>
           <Campo k="vencimiento">
             <Field label="Vencimiento" error={errores.vencimiento}>
-              <Input
-                type="date"
-                aria-label="Vencimiento"
-                aria-invalid={inv('vencimiento')}
-                value={vencimiento}
-                min={fecha}
-                onChange={(e) => { setVencimiento(e.target.value); limpiar('vencimiento') }}
-              />
+              {pagoPrevio ? (
+                <p className="flex h-9 items-center rounded-md border border-emerald-200 bg-emerald-50 px-3 text-sm text-emerald-800">
+                  Ya pagada · sin asiento de pago
+                </p>
+              ) : (
+                <Input
+                  type="date"
+                  aria-label="Vencimiento"
+                  aria-invalid={inv('vencimiento')}
+                  value={vencimiento}
+                  min={fecha}
+                  onChange={(e) => { setVencimiento(e.target.value); limpiar('vencimiento') }}
+                />
+              )}
               <span className="flex flex-wrap gap-1 pt-1">
                 {[0, 30, 60, 90].map((dias) => (
                   <button
                     key={dias}
                     type="button"
-                    onClick={(ev) => { ev.preventDefault(); setVencimiento(sumarDias(fecha, dias)); limpiar('vencimiento') }}
-                    className={`rounded border px-1.5 py-0.5 text-xs ${plazoActual === dias ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 text-slate-600 hover:bg-slate-50'}`}
+                    onClick={(ev) => { ev.preventDefault(); setPagoPrevio(false); setVencimiento(sumarDias(fecha, dias)); limpiar('vencimiento') }}
+                    className={`rounded border px-1.5 py-0.5 text-xs ${!pagoPrevio && plazoActual === dias ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 text-slate-600 hover:bg-slate-50'}`}
                   >
                     {dias === 0 ? 'Al contado' : `${dias} días`}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  aria-pressed={pagoPrevio}
+                  title="El pago ya se contabilizó (banco contra el proveedor): la factura queda pagada y no se generará otro asiento de pago."
+                  onClick={(ev) => { ev.preventDefault(); setPagoPrevio((v) => !v); limpiar('vencimiento') }}
+                  className={`rounded border px-1.5 py-0.5 text-xs ${pagoPrevio ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 text-slate-600 hover:bg-slate-50'}`}
+                >
+                  Ya pagada
+                </button>
               </span>
             </Field>
           </Campo>

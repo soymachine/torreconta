@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { diasEntre, sumarDias, vencidasPendientes, vencimientoDe, vencimientosEntre } from './vencimientos'
+import { diasEntre, sinPagoRegistrado, sumarDias, vencidasPendientes, vencimientoDe, vencimientosEntre } from './vencimientos'
 
 const f = (fecha: string, vencimiento: string | undefined, estado: 'pendiente' | 'pagada', total = 1000) => ({ fecha, vencimiento, estado, totalCent: total })
 
@@ -37,5 +37,16 @@ describe('vencimientos entre fechas', () => {
   })
   it('vencidas pendientes', () => {
     expect(vencidasPendientes(facturas, '2026-11-11')).toEqual({ numero: 2, totalCent: 500 })
+  })
+})
+
+describe('sinPagoRegistrado', () => {
+  it('pendiente o ya pagada sin asiento de pago: se puede editar y borrar', () => {
+    expect(sinPagoRegistrado({ estado: 'pendiente', pago: null })).toBe(true)
+    expect(sinPagoRegistrado({ estado: 'pagada', pago: null, pagoPrevio: true })).toBe(true)
+  })
+  it('pagada con el asiento de pago de la aplicación: hay que deshacer el pago antes', () => {
+    expect(sinPagoRegistrado({ estado: 'pagada', pago: { fecha: '2026-03-01', cuenta: '572', asientoId: 'a9' } })).toBe(false)
+    expect(sinPagoRegistrado({ estado: 'pagada', pago: null, pagoPrevio: false })).toBe(false)
   })
 })

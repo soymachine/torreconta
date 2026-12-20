@@ -11,6 +11,13 @@ export interface ConVencimiento {
 /** Las facturas antiguas sin vencimiento vencen el día de su fecha. */
 export const vencimientoDe = (f: Pick<ConVencimiento, 'fecha' | 'vencimiento'>) => f.vencimiento || f.fecha
 
+/**
+ * Una factura recibida se puede editar o borrar si no tiene un pago registrado
+ * en la aplicación: pendiente, o marcada como ya pagada antes de registrarla.
+ */
+export const sinPagoRegistrado = (f: { estado: 'pendiente' | 'pagada'; pago: unknown; pagoPrevio?: boolean }) =>
+  f.estado === 'pendiente' || (f.pagoPrevio === true && !f.pago)
+
 export function sumarDias(fecha: string, dias: number): string {
   const [a, m, d] = fecha.split('-').map(Number)
   const t = new Date(Date.UTC(a, m - 1, d + dias))
