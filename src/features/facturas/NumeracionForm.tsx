@@ -12,7 +12,9 @@ import { useLibros } from '../libros/LibrosProvider'
  * número indicado (p. ej. si se empieza a usar el programa a mitad de año).
  */
 export function NumeracionForm({ onDone }: { onDone: () => void }) {
-  const { eid, anio, empresa, emitidas, ejercicio } = useLibros()
+  const { eid, anio, empresa, emitidas: todas, ejercicio } = useLibros()
+  // Las importadas de otro programa conservan su número: no entran en la serie.
+  const emitidas = useMemo(() => todas.filter((f) => !f.importada), [todas])
   const confirmar = useConfirmar()
   const n = emitidas.length
   const primera = n ? Math.min(...emitidas.map((f) => f.secuencia)) : undefined

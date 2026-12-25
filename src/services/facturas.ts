@@ -18,7 +18,9 @@ import {
 import { resolverCuentaGasto, type Cuenta } from '../lib/cuentas'
 import type { Categoria, Ejercicio, FacturaEmitida, FacturaRecibida, Tercero } from '../lib/tipos'
 import { planRenumeracion, renumerarTexto, validarRenumeracion } from '../lib/numeracion'
+import { nifValido, secuenciaDe, type FilaImportacion } from '../lib/importarEmitidas'
 import { leerEjercicioAbierto } from './ejercicios'
+import { crearTercero } from './terceros'
 import { asientoRef, asientosCol, ejercicioRef, emitidaRef, emitidasCol, nuevoId, recibidaRef, recibidasCol } from './paths'
 
 function comprobar(b: BorradorAsiento, cuentas: readonly Cuenta[], anio: number) {
@@ -128,9 +130,20 @@ export async function guardarFacturaEmitida(
   })
 }
 
-/** Solo se puede borrar la última factura de la serie, para no dejar huecos. */
+/**
+ * Solo se puede borrar la última factura de la serie, para no dejar huecos.
+ * Las importadas no son de la serie: se pueden borrar siempre.
+ */
 export async function borrarFacturaEmitida(eid: string, f: FacturaEmitida) {
   if (f.estado !== 'pendiente') throw new Error('Deshaz el cobro antes de borrar la factura.')
+  if (f.importada) {
+    await runTransaction(db, async (tx) => {
+      await leerEjercicioAbierto(tx, eid, f.ejercicio)
+      tx.delete(asientoRef(eid, f.asientoId))
+      tx.delete(emitidaRef(eid, f.id))
+    })
+    return
+  }
   await runTransaction(db, async (tx) => {
     const ej = await leerEjercicioAbierto(tx, eid, f.ejercicio)
     if (f.secuencia !== ej.contadorFacturas)
@@ -151,7 +164,8 @@ export async function renumerarFacturasEmitidas(eid: string, anio: number, inici
   const ej = await getDoc(ejercicioRef(eid, anio))
   if ((ej.data() as Ejercicio | undefined)?.estado !== 'abierto') throw new Error(`El ejercicio ${anio} no está abierto.`)
   const snap = await getDocs(query(emitidasCol(eid), where('ejercicio', '==', anio)))
-  const facturas = snap.docs.map((d) => ({ ...(d.data() as Omit<FacturaEmitida, 'id'>), id: d.id }))
+  // Las importadas conservan su número original: no se renumeran.
+  const facturas = snap.docs.map((d) => ({ ...(d.data() as Omit<FacturaEmitida, 'id'>), id: d.id })).filter((f) => !f.importada)
   const primera = facturas.length ? Math.min(...facturas.map((f) => f.secuencia)) : undefined
   const error = validarRenumeracion(inicio, facturas.length, primera)
   if (error) throw new Error(error)
@@ -194,6 +208,94 @@ export async function renumerarFacturasEmitidas(eid: string, anio: number, inici
     await b.commit()
   }
   return { renumeradas: cambios.length, ultima }
+}
+
+/* ─────────────────────────── Importación ─────────────────────────── */
+
+export interface ResultadoImportacion {
+  facturas: number
+  clientesCreados: number
+}
+
+/**
+ * Importa facturas emitidas ya analizadas (ver `analizarImportacion`): crea los
+ * clientes que faltan y después registra cada factura con su número original y
+ * su asiento, en transacciones de 40 facturas. Si algo falla a mitad, lo ya
+ * importado queda guardado y al repetir la importación saldrá como repetido.
+ */
+export async function importarFacturasEmitidas(
+  eid: string,
+  ctx: { anio: number; cuentas: readonly Cuenta[]; cuentaIngreso: string },
+  filas: readonly FilaImportacion[],
+  onProgreso?: (fase: 'clientes' | 'facturas', hechos: number, total: number) => void,
+): Promise<ResultadoImportacion> {
+  const cuentas = [...ctx.cuentas]
+  const clientes = new Map<string, Tercero>()
+  for (const f of filas) {
+    if (!f.calculo) throw new Error(`La factura ${f.factura.numero} no se puede importar: ${f.motivo}`)
+    if (f.tercero) clientes.set(f.claveCliente, f.tercero)
+  }
+  // 1. Clientes nuevos (uno por cliente del Excel), con su subcuenta 430.
+  const porCrear = new Set(filas.filter((f) => !clientes.has(f.claveCliente)).map((f) => f.claveCliente)).size
+  let clientesCreados = 0
+  if (porCrear) onProgreso?.('clientes', 0, porCrear)
+  for (const f of filas) {
+    if (clientes.has(f.claveCliente)) continue
+    const c = f.factura.cliente
+    const t = await crearTercero(
+      eid,
+      { tipo: 'cliente', nombre: c.nombre.slice(0, 150), nif: nifValido(c.nif), email: '', domicilio: c.domicilio, categoriaPorDefectoId: null },
+      cuentas,
+    )
+    cuentas.push({ codigo: t.cuenta, nombre: t.nombre, naturaleza: 'activo', activa: true })
+    clientes.set(f.claveCliente, t)
+    clientesCreados++
+    onProgreso?.('clientes', clientesCreados, porCrear)
+  }
+
+  // 2. Facturas, por orden de fecha y número.
+  const orden = [...filas].sort((a, b) => a.factura.fecha.localeCompare(b.factura.fecha) || secuenciaDe(a.factura.numero) - secuenciaDe(b.factura.numero))
+  let hechas = 0
+  onProgreso?.('facturas', 0, orden.length)
+  for (let i = 0; i < orden.length; i += 40) {
+    const lote = orden.slice(i, i + 40).map((f) => {
+      const tercero = clientes.get(f.claveCliente)!
+      const numero = f.factura.numero.trim()
+      const calculo = f.calculo!
+      const borrador = asientoFacturaEmitida({ fecha: f.factura.fecha, numero, terceroNombre: tercero.nombre, terceroCuenta: tercero.cuenta, cuentaIngreso: ctx.cuentaIngreso, calculo })
+      comprobar(borrador, cuentas, ctx.anio)
+      const lineas: LineaFactura[] = [{ concepto: f.factura.referencia || `Según factura ${numero}`, cantidad: 1, precioCent: calculo.baseCent, ivaPct: f.ivaPct }]
+      return { f, tercero, numero, calculo, borrador, lineas }
+    })
+    await runTransaction(db, async (tx) => {
+      const ej = await leerEjercicioAbierto(tx, eid, ctx.anio)
+      let contador = ej.contadorAsientos
+      for (const x of lote) {
+        const facturaRef = nuevoId(emitidasCol(eid))
+        const asiento = await crearAsientoEnTx(tx, eid, ctx.anio, contador, x.borrador, 'factura-emitida', facturaRef.id)
+        contador++
+        const factura: Omit<FacturaEmitida, 'id'> = {
+          ejercicio: ctx.anio,
+          numero: x.numero,
+          secuencia: secuenciaDe(x.numero),
+          fecha: x.f.factura.fecha,
+          ...datosTercero(x.tercero),
+          lineas: x.lineas,
+          ...x.calculo,
+          cuentaIngreso: ctx.cuentaIngreso,
+          asientoId: asiento.id,
+          estado: 'pendiente',
+          cobro: null,
+          importada: true,
+        }
+        tx.set(facturaRef, factura)
+      }
+      tx.update(ejercicioRef(eid, ctx.anio), { contadorAsientos: contador })
+    })
+    hechas += lote.length
+    onProgreso?.('facturas', hechas, orden.length)
+  }
+  return { facturas: hechas, clientesCreados }
 }
 
 /* ───────────────────────────── Recibidas ───────────────────────────── */
