@@ -50,6 +50,11 @@ export interface FacturaEmitida extends FacturaBase {
   cuentaIngreso: string
   estado: 'pendiente' | 'cobrada'
   cobro: MovimientoTesoreria | null
+  /**
+   * Importada de otro programa: conserva su número original y no forma parte
+   * de la serie de TorreConta (no cuenta para la numeración ni se renumera).
+   */
+  importada?: boolean
 }
 
 export interface FacturaRecibida extends FacturaBase {

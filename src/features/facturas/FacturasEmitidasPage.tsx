@@ -12,6 +12,7 @@ import { FacturaForm } from './FacturaForm'
 import { NumeracionForm } from './NumeracionForm'
 import { TesoreriaForm } from './TesoreriaForm'
 import { ExportarFacturasPdf } from './ExportarFacturasPdf'
+import { ImportarEmitidas } from './ImportarEmitidas'
 
 type ModalState = { tipo: 'nueva' } | { tipo: 'numeracion' } | { tipo: 'editar' | 'cobrar'; f: FacturaEmitida } | null
 
@@ -29,7 +30,7 @@ export function FacturasEmitidasPage() {
   const visibles = useMemo(
     () =>
       [...emitidas, ...emitidasAnteriores]
-        .sort((a, b) => b.ejercicio - a.ejercicio || b.secuencia - a.secuencia)
+        .sort((a, b) => b.ejercicio - a.ejercicio || b.fecha.localeCompare(a.fecha) || b.secuencia - a.secuencia)
         .filter((f) => (!estado || f.estado === estado) && (!q || `${f.numero} ${f.terceroNombre}`.toLowerCase().includes(q.toLowerCase()))),
     [emitidas, emitidasAnteriores, estado, q],
   )
@@ -62,6 +63,7 @@ export function FacturasEmitidasPage() {
           <>
             <Button variant="secondary" onClick={exportar} disabled={!visibles.length}>Exportar CSV</Button>
             <ExportarFacturasPdf tipo="emitidas" facturas={emitidas} />
+            <ImportarEmitidas />
             <Button variant="secondary" onClick={() => setModal({ tipo: 'numeracion' })} disabled={!abierto}>Numeración</Button>
             <Button onClick={() => setModal({ tipo: 'nueva' })} disabled={!abierto}>Nueva factura</Button>
           </>
